@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "detailed-advancement-tooltips",
+  "version": "${version}",
+  "name": "Detailed Advancement Tooltips",
+  "description": "Adds detailed, real-time progress checklists to advancement tooltips so you can see exactly what remains for grindy collect-them-all advancements.",
+  "authors": [
+    "DetailedAdvancementTooltips"
+  ],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.detailedadvancementtooltips.DetailedAdvancementTooltipsClient"
+    ]
+  },
+  "mixins": [
+    "detailed-advancement-tooltips.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.4",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}

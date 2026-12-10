@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "package": "com.detailedadvancementtooltips.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "AdvancementWidgetMixin",
+    "AdvancementsScreenMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

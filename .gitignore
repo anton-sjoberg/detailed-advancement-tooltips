@@ -1,0 +1,22 @@
+# Gradle
+.gradle/
+build/
+
+# Fabric / Minecraft run directory
+run/
+logs/
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+out/
+.vscode/
+.settings/
+.classpath
+.project
+
+# OS
+.DS_Store
+Thumbs.db
