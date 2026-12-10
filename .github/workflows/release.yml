@@ -1,0 +1,115 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: 'Version part to bump'
+        required: true
+        default: 'patch'
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '25'
+          cache: 'gradle'
+
+      - name: Bump version in gradle.properties
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          get_prop() {
+            grep -E "^$1=" gradle.properties | head -n 1 | cut -d '=' -f 2- | tr -d '\r'
+          }
+
+          old_version="$(get_prop mod_version)"
+          mc_version="$(get_prop minecraft_version)"
+          archives_base_name="$(get_prop archives_base_name)"
+
+          if [[ ! "$old_version" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+            echo "Invalid mod_version '$old_version'; expected X.Y.Z" >&2
+            exit 1
+          fi
+
+          major="${BASH_REMATCH[1]}"
+          minor="${BASH_REMATCH[2]}"
+          patch="${BASH_REMATCH[3]}"
+
+          case "${{ inputs.bump }}" in
+            major)
+              new_version="$((major + 1)).0.0"
+              ;;
+            minor)
+              new_version="${major}.$((minor + 1)).0"
+              ;;
+            patch)
+              new_version="${major}.${minor}.$((patch + 1))"
+              ;;
+            *)
+              echo "Unsupported bump type: ${{ inputs.bump }}" >&2
+              exit 1
+              ;;
+          esac
+
+          tag="v${new_version}"
+          if git rev-parse -q --verify "refs/tags/${tag}" >/dev/null; then
+            echo "Tag ${tag} already exists" >&2
+            exit 1
+          fi
+
+          sed -i -E "s/^mod_version=.*/mod_version=${new_version}/" gradle.properties
+
+          echo "old_version=${old_version}" >> "$GITHUB_OUTPUT"
+          echo "new_version=${new_version}" >> "$GITHUB_OUTPUT"
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+          echo "mc_version=${mc_version}" >> "$GITHUB_OUTPUT"
+          echo "jar_path=build/libs/${archives_base_name}-${new_version}.jar" >> "$GITHUB_OUTPUT"
+
+      - name: Test and build mod JAR
+        run: |
+          chmod +x gradlew
+          ./gradlew test build --no-daemon
+          test -f "${{ steps.version.outputs.jar_path }}"
+
+      - name: Commit bumped version and push tag
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add gradle.properties
+          git commit -m "Release ${{ steps.version.outputs.tag }}"
+          git tag -a "${{ steps.version.outputs.tag }}" -m "Release ${{ steps.version.outputs.tag }}"
+          git push origin HEAD
+          git push origin "${{ steps.version.outputs.tag }}"
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${{ steps.version.outputs.tag }}" "${{ steps.version.outputs.jar_path }}" \
+            --title "${{ steps.version.outputs.tag }} (MC ${{ steps.version.outputs.mc_version }})" \
+            --generate-notes
