@@ -31,7 +31,7 @@ A client-side Fabric mod for **Minecraft 26.4** that adds detailed, real-time pr
 
 ## Installation
 
-1. Download or build `detailed-advancement-tooltips-1.0.0.jar`.
+1. Download or build `detailed-advancement-tooltips-1.0.0+26.4.jar`.
 2. Place the `.jar` into your Minecraft instance's `mods/` folder.
 3. Launch Minecraft `26.4` with Fabric Loader.
 
@@ -41,7 +41,12 @@ A client-side Fabric mod for **Minecraft 26.4** that adds detailed, real-time pr
 ./gradlew test build
 ```
 
-The built mod JAR will be output to `build/libs/detailed-advancement-tooltips-1.0.0.jar`.
+The built mod JAR will be output to `build/libs/detailed-advancement-tooltips-1.0.0+26.4.jar`.
+
+## Versioning & Branches
+
+- Mod versions follow `<mod_version>+<minecraft_version>` (for example, `1.0.0+26.4`).
+- `main` tracks the newest supported Minecraft version, while version-specific branches (such as `26.4`) track individual Minecraft releases while keeping the core `x.x.x` mod version consistent across branches.
 
 ## License
 

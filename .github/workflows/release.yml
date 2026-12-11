@@ -12,12 +12,13 @@ on:
           - patch
           - minor
           - major
+          - none
 
 permissions:
   contents: write
 
 concurrency:
-  group: release
+  group: release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -37,7 +38,7 @@ jobs:
           java-version: '25'
           cache: 'gradle'
 
-      - name: Bump version in gradle.properties
+      - name: Compute and bump version in gradle.properties
         id: version
         shell: bash
         run: |
@@ -70,25 +71,32 @@ jobs:
             patch)
               new_version="${major}.${minor}.$((patch + 1))"
               ;;
+            none)
+              new_version="$old_version"
+              ;;
             *)
               echo "Unsupported bump type: ${{ inputs.bump }}" >&2
               exit 1
               ;;
           esac
 
-          tag="v${new_version}"
+          full_version="${new_version}+${mc_version}"
+          tag="v${full_version}"
           if git rev-parse -q --verify "refs/tags/${tag}" >/dev/null; then
             echo "Tag ${tag} already exists" >&2
             exit 1
           fi
 
-          sed -i -E "s/^mod_version=.*/mod_version=${new_version}/" gradle.properties
+          if [[ "$new_version" != "$old_version" ]]; then
+            sed -i -E "s/^mod_version=.*/mod_version=${new_version}/" gradle.properties
+          fi
 
           echo "old_version=${old_version}" >> "$GITHUB_OUTPUT"
           echo "new_version=${new_version}" >> "$GITHUB_OUTPUT"
+          echo "full_version=${full_version}" >> "$GITHUB_OUTPUT"
           echo "tag=${tag}" >> "$GITHUB_OUTPUT"
           echo "mc_version=${mc_version}" >> "$GITHUB_OUTPUT"
-          echo "jar_path=build/libs/${archives_base_name}-${new_version}.jar" >> "$GITHUB_OUTPUT"
+          echo "jar_path=build/libs/${archives_base_name}-${full_version}.jar" >> "$GITHUB_OUTPUT"
 
       - name: Test and build mod JAR
         run: |
@@ -100,10 +108,12 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add gradle.properties
-          git commit -m "Release ${{ steps.version.outputs.tag }}"
+          if ! git diff --quiet gradle.properties; then
+            git add gradle.properties
+            git commit -m "Release ${{ steps.version.outputs.tag }}"
+            git push origin HEAD
+          fi
           git tag -a "${{ steps.version.outputs.tag }}" -m "Release ${{ steps.version.outputs.tag }}"
-          git push origin HEAD
           git push origin "${{ steps.version.outputs.tag }}"
 
       - name: Create GitHub Release
@@ -111,5 +121,5 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release create "${{ steps.version.outputs.tag }}" "${{ steps.version.outputs.jar_path }}" \
-            --title "${{ steps.version.outputs.tag }} (MC ${{ steps.version.outputs.mc_version }})" \
+            --title "v${{ steps.version.outputs.new_version }} (MC ${{ steps.version.outputs.mc_version }})" \
             --generate-notes
